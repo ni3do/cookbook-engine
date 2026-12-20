@@ -1,0 +1,127 @@
+name: Build cookbook edition
+on:
+  workflow_call:
+    inputs:
+      channel:
+        required: true
+        type: string
+      site:
+        required: true
+        type: string
+      promotion:
+        required: true
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+      source: ${{ steps.resolve.outputs.source }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: content
+          fetch-depth: 0
+          persist-credentials: false
+      - id: resolve
+        name: Resolve the exact app and content revisions
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          SITE: ${{ inputs.site }}
+        run: |
+          set -euo pipefail
+          case "$CHANNEL" in
+            canary) engine=$(git ls-remote https://github.com/ni3do/cookbook-engine.git refs/heads/main | cut -f1) ;;
+            stable) engine=$(curl --fail --silent --show-error --retry 3 --max-time 20 'https://recipes.kyburz.dev/cookbook-release.json' | jq -er .engine) ;;
+            *) exit 2 ;;
+          esac
+          [[ "$engine" =~ ^[0-9a-f]{40}$ ]]
+          source=$(git -C content rev-parse HEAD)
+          content=$(git -C content log -1 --format=%H -- edition.json src/content/recipes public/images/recipes .github/workflows)
+          [[ "$content" =~ ^[0-9a-f]{40}$ ]]
+          printf 'engine=%s\nsource=%s\ncontent=%s\n' "$engine" "$source" "$content" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == 'schedule' ]]; then
+            live=$(curl -fsS --max-time 15 "$SITE/cookbook-release.json" || true)
+            if jq -e --arg app "$engine" --arg content "$content" '.engine == $app and .content == $content' <<< "$live" >/dev/null; then
+              echo 'This engine and content are already live.'
+              exit 0
+            fi
+          fi
+          echo 'build=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.resolve.outputs.build == 'true'
+        with:
+          repository: ni3do/cookbook-engine
+          ref: ${{ steps.resolve.outputs.engine }}
+          path: engine
+          persist-credentials: false
+      - name: Pack the edition
+        if: steps.resolve.outputs.build == 'true'
+        env:
+          ENGINE: ${{ steps.resolve.outputs.engine }}
+          CONTENT: ${{ steps.resolve.outputs.content }}
+          SITE: ${{ inputs.site }}
+        run: |
+          set -euo pipefail
+          [[ $(jq -er .site content/edition.json) == "$SITE" ]]
+          python3 engine/scripts/pack-edition.py content "$ENGINE" "$CONTENT"
+      - uses: docker/setup-buildx-action@v4
+        if: steps.resolve.outputs.build == 'true'
+      - uses: docker/login-action@v4
+        if: steps.resolve.outputs.build == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        uses: docker/build-push-action@v7
+        if: steps.resolve.outputs.build == 'true'
+        with:
+          context: engine
+          push: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+          tags: ghcr.io/${{ github.repository }}:${{ steps.resolve.outputs.source }}-${{ steps.resolve.outputs.engine }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.resolve.outputs.source }}
+            dev.kyburz.cookbook.engine-revision=${{ steps.resolve.outputs.engine }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.digest != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.promotion == 'manifest' && 'main' || 'jarvis-release' }}
+          fetch-depth: 0
+      - name: Promote the immutable image
+        env:
+          SOURCE: ${{ needs.build.outputs.source }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          PROMOTION: ${{ inputs.promotion }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          if [[ $(git ls-remote origin refs/heads/main | cut -f1) != "$SOURCE" ]]; then
+            echo 'Main advanced; the newer build will publish instead.'
+            exit 0
+          fi
+          case "$PROMOTION" in
+            manifest) bash deploy/promote.sh "$SOURCE" "$DIGEST" ;;
+            branch)
+              printf 'imageDigest: "%s"\nsourceRevision: "%s"\n' "$DIGEST" "$SOURCE" > image.yaml
+              git add image.yaml
+              git diff --cached --quiet && exit 0
+              git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "release: ${SOURCE:0:12}"
+              git push origin HEAD:refs/heads/jarvis-release
+              ;;
+            *) exit 2 ;;
+          esac

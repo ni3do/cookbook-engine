@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ServingsScaler from '../../components/ServingsScaler.astro';
 import CookMode from '../../components/CookMode.astro';
+import RecipeTimeline from '../../components/RecipeTimeline.astro';
 import RecipeWorksheet from '../../components/RecipeWorksheet.astro';
 import Ratings from '../../components/Ratings.astro';
 import Comments from '../../components/Comments.astro';
@@ -9,6 +10,7 @@ import RecipeSchema from '../../components/RecipeSchema.astro';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { getRatingStats } from '../../lib/ratings';
 import { plainText, renderInlineMarkdown } from '../../utils/inlineMarkdown';
+import { formatLead } from '../../utils/timeline';
 import { parseRecipeContent } from '../../utils/parseRecipeContent';
 
 // Prerender all recipe pages at build time
@@ -41,6 +43,7 @@ const {
   notes,
 } = data;
 
+const timeline = data.timeline?.toSorted((a, b) => b.before - a.before);
 const totalTime = prep_time + cook_time;
 const imagePath = `/images/recipes/${image}`;
 
@@ -179,6 +182,16 @@ const aggregateRating =
             </div>
           ))
         }
+        {
+          timeline && (
+            <div>
+              <dt class="text-sm text-ctp-subtext1">Start</dt>
+              <dd class="text-lg font-semibold text-ctp-text">
+                {formatLead(timeline[0].before)} before eating
+              </dd>
+            </div>
+          )
+        }
       </dl>
 
       <div class="flex flex-wrap items-center gap-3 mb-5">
@@ -212,6 +225,7 @@ const aggregateRating =
   </div>
 
   <div class="max-w-5xl mx-auto px-4 mb-12">
+    {timeline && <RecipeTimeline timeline={timeline} />}
     <RecipeWorksheet sections={sections} slug={slug} servings={servings} />
 
     {

@@ -1,5 +1,5 @@
 ---
-import { formatLead } from '../utils/timeline';
+import { clockTime, formatLead } from '../utils/timeline';
 
 interface Props {
   /** Entries in order, earliest first. */
@@ -7,13 +7,14 @@ interface Props {
 }
 
 const { timeline } = Astro.props;
+const DEFAULT_MEAL = '18:00';
 ---
 
 <section class="timeline" aria-labelledby="timeline-heading">
   <div class="head">
     <h2 id="timeline-heading">Timeline</h2>
     <label class="meal">
-      Eating at <input type="time" data-meal-time />
+      Eating at <input type="time" value={DEFAULT_MEAL} data-meal-time />
     </label>
   </div>
   <ol>
@@ -21,7 +22,9 @@ const { timeline } = Astro.props;
       timeline.map(({ before, task }) => (
         <li>
           <span class="when">
-            <strong data-clock={before} hidden />
+            <strong data-clock={before}>
+              {clockTime(DEFAULT_MEAL, before)}
+            </strong>
             <span>{formatLead(before)} before</span>
           </span>
           <span>{task}</span>
@@ -29,7 +32,7 @@ const { timeline } = Astro.props;
       ))
     }
     <li>
-      <span class="when"><strong data-clock="0" hidden></strong></span>
+      <span class="when"><strong data-clock="0">{DEFAULT_MEAL}</strong></span>
       <strong>Eat</strong>
     </li>
   </ol>
@@ -87,13 +90,16 @@ const { timeline } = Astro.props;
 <script>
   import { clockTime } from '../utils/timeline';
 
-  document
-    .querySelector<HTMLInputElement>('[data-meal-time]')
-    ?.addEventListener('input', (event) => {
-      const meal = (event.target as HTMLInputElement).value;
-      document.querySelectorAll<HTMLElement>('[data-clock]').forEach((el) => {
-        el.hidden = !meal;
-        el.textContent = meal ? clockTime(meal, Number(el.dataset.clock)) : '';
-      });
+  const input = document.querySelector<HTMLInputElement>('[data-meal-time]');
+
+  function showClockTimes() {
+    if (!input?.value) return;
+    document.querySelectorAll<HTMLElement>('[data-clock]').forEach((el) => {
+      el.textContent = clockTime(input.value, Number(el.dataset.clock));
     });
+  }
+
+  input?.addEventListener('input', showClockTimes);
+  // Browsers may restore an earlier value when the page reloads.
+  showClockTimes();
 </script>

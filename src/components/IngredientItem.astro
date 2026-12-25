@@ -45,6 +45,13 @@ const html = (text: string) =>
     grid-template-columns: 5rem minmax(0, 1fr);
     overflow-wrap: anywhere;
   }
+  /* Drop the amount column from lists that have no amounts at all. */
+  :global(ul:not(:has(.amount:not(:empty)))) .ingredient-label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :global(ul:not(:has(.amount:not(:empty)))) .amount {
+    display: none;
+  }
   .ingredient-label :global(.scalable-amount) {
     @apply text-ctp-text font-bold tabular-nums;
   }

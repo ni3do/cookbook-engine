@@ -1,6 +1,7 @@
 /**
  * Render a small, safe subset of inline markdown for recipe steps:
- * **bold**, *italic*, and `code` (shown as a highlighted amount).
+ * **bold**, *italic*, `code` (shown as a highlighted amount) and
+ * [[slug|Label]] links to other recipes.
  * Everything else is HTML-escaped first.
  */
 function escapeHtml(text: string): string {
@@ -21,9 +22,18 @@ export function renderInlineMarkdown(
     : '<strong class="text-ctp-peach">$1</strong>';
 
   return escapeHtml(text)
+    .replace(
+      /\[\[([a-z0-9-]+)\|([^\]]+)\]\]/g,
+      '<a class="underline text-ctp-mauve" href="/recipes/$1">$2</a>'
+    )
     .replace(/`([^`]+)`/g, amountTag)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^\*\s][^*]*)\*/g, '$1<em>$2</em>');
+}
+
+/** Show [[slug|Label]] links as their label, keeping amounts marked. */
+export function plainText(text: string): string {
+  return text.replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, '$1');
 }
 
 /** Strip inline markdown markers, for plain-text contexts like JSON-LD. */

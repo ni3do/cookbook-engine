@@ -1,0 +1,171 @@
+---
+import IngredientItem from './IngredientItem.astro';
+import AddToShoppingListButton from './AddToShoppingListButton.astro';
+import { renderInlineMarkdown, plainText } from '../utils/inlineMarkdown';
+import {
+  isGenericHeading,
+  type RecipeSection,
+} from '../utils/parseRecipeContent';
+import { buildWorksheet } from '../utils/recipeWorksheet';
+
+interface Props {
+  sections: RecipeSection[];
+  slug: string;
+  servings: number;
+}
+
+const { sections, slug, servings } = Astro.props;
+const groups = sections.filter((s) => s.type === 'ingredients');
+const { parts, unplaced } = buildWorksheet(sections);
+const allIngredients = groups.flatMap((group) => group.items);
+const unplacedGroups = groups
+  .map((group, sectionIndex) => ({
+    heading: group.heading,
+    items: unplaced.filter((item) => item.sectionIndex === sectionIndex),
+  }))
+  .filter((group) => group.items.length > 0);
+---
+
+{
+  allIngredients.length > 0 && (
+    <details class="all-ingredients">
+      <summary>
+        All ingredients <span class="count">{allIngredients.length}</span>
+      </summary>
+      <div class="groups">
+        {groups.map((group, sectionIndex) => (
+          <div class="group">
+            {!isGenericHeading(group.heading) && <h3>{group.heading}</h3>}
+            <ul>
+              {group.items.map((raw, itemIndex) => (
+                <IngredientItem
+                  {...{ raw, sectionIndex, itemIndex, slug }}
+                  idPrefix="all"
+                />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <AddToShoppingListButton
+        slug={slug}
+        ingredients={allIngredients.map(plainText)}
+      />
+    </details>
+  )
+}
+
+<p class="scaled-note" data-scaled-note hidden>
+  Ingredient lists are scaled. Amounts written inside the steps are still for {
+    servings
+  }.
+</p>
+
+{
+  unplacedGroups.length > 0 && (
+    <section class="part">
+      <h2>Also have ready</h2>
+      <div class="groups">
+        {unplacedGroups.map((group) => (
+          <div class="group">
+            {!isGenericHeading(group.heading) && <h3>{group.heading}</h3>}
+            <ul>
+              {group.items.map((item) => (
+                <IngredientItem {...item} slug={slug} idPrefix="ready" />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+{
+  parts.map((part) => (
+    <section class="part">
+      <h2>{part.heading ?? 'Method'}</h2>
+      {part.rows.map((row) => (
+        <div class:list={['row', { bare: row.ingredients.length === 0 }]}>
+          {row.ingredients.length > 0 && (
+            <ul>
+              {row.ingredients.map((item) => (
+                <IngredientItem {...item} slug={slug} idPrefix="step" />
+              ))}
+            </ul>
+          )}
+          <ol start={row.start}>
+            {row.steps.map((step) => (
+              <li set:html={renderInlineMarkdown(step)} />
+            ))}
+          </ol>
+        </div>
+      ))}
+    </section>
+  ))
+}
+
+<style>
+  .all-ingredients {
+    @apply mb-8 rounded-xl bg-ctp-mantle border border-ctp-surface0 px-5;
+  }
+  summary {
+    @apply py-4 text-lg font-semibold text-ctp-text cursor-pointer;
+  }
+  .count {
+    @apply ml-1 font-normal text-ctp-subtext1;
+  }
+  .all-ingredients[open] {
+    @apply pb-5;
+  }
+  .groups {
+    @apply mb-4 md:columns-2 gap-10;
+  }
+  .group {
+    @apply mb-5;
+  }
+  .group li {
+    break-inside: avoid;
+  }
+  h3 {
+    @apply mb-1 font-semibold text-ctp-subtext1;
+    break-after: avoid;
+  }
+  .scaled-note {
+    @apply mb-8 text-ctp-subtext1;
+  }
+  .part {
+    @apply mb-10;
+  }
+  h2 {
+    @apply pb-3 text-2xl font-bold text-ctp-text border-b-2 border-ctp-text;
+    text-wrap: balance;
+  }
+  .part > .groups {
+    @apply mt-3;
+  }
+  .row {
+    @apply grid gap-x-10 gap-y-3 py-5 border-b border-ctp-surface0;
+  }
+  ol {
+    @apply list-decimal pl-8 space-y-4 text-lg leading-relaxed text-ctp-text;
+    max-width: 65ch;
+  }
+  ol > li {
+    @apply pl-1;
+  }
+  ol > li::marker {
+    @apply font-bold text-ctp-mauve;
+  }
+  ol :global(strong) {
+    @apply text-ctp-text font-bold;
+  }
+  @media (min-width: 768px) {
+    .row {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+    .row > ol {
+      grid-column: 2;
+    }
+  }
+</style>

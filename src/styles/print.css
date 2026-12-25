@@ -29,6 +29,7 @@
   .cook-mode,
   .cook-mode-toggle,
   .favorite-btn,
+  .all-ingredients,
   .theme-toggle,
   [data-comments-placeholder] {
     display: none !important;

@@ -173,12 +173,14 @@ const aggregateRating =
       <dl class="flex flex-wrap gap-x-8 gap-y-3 mb-6">
         {
           [
-            ['Prep', prep_time],
-            ['Cook', cook_time],
-          ].map(([label, minutes]) => (
+            { label: 'Prep', minutes: prep_time },
+            { label: 'Cook', minutes: cook_time },
+          ].map(({ label, minutes }) => (
             <div>
               <dt class="text-sm text-ctp-subtext1">{label}</dt>
-              <dd class="text-lg font-semibold text-ctp-text">{minutes} min</dd>
+              <dd class="text-lg font-semibold text-ctp-text">
+                {formatLead(minutes) || '0 min'}
+              </dd>
             </div>
           ))
         }

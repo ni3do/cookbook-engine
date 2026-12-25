@@ -94,7 +94,7 @@ const aggregateRating =
   />
 
   {/* Back Button and Favorite */}
-  <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+  <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
     <a
       href="/"
       class="inline-flex items-center gap-2 text-ctp-subtext1 hover:text-ctp-text transition-colors group"
@@ -135,7 +135,7 @@ const aggregateRating =
   </div>
 
   <div
-    class="max-w-5xl mx-auto px-4 mb-10 grid gap-6 md:gap-10 md:grid-cols-[minmax(0,1fr)_22rem] md:items-center"
+    class="max-w-6xl mx-auto px-4 mb-10 grid gap-6 md:gap-10 md:grid-cols-[minmax(0,1fr)_22rem] md:items-center"
   >
     <img
       src={imagePath}
@@ -226,9 +226,22 @@ const aggregateRating =
     </div>
   </div>
 
-  <div class="max-w-5xl mx-auto px-4 mb-12">
-    {timeline && <RecipeTimeline timeline={timeline} />}
-    <RecipeWorksheet sections={sections} slug={slug} servings={servings} />
+  <div class="max-w-6xl mx-auto px-4 mb-12">
+    <div
+      class:list={timeline &&
+        'xl:grid xl:grid-cols-[minmax(0,1fr)_15rem] xl:gap-12'}
+    >
+      {
+        timeline && (
+          <aside class="xl:order-last xl:self-start xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+            <RecipeTimeline timeline={timeline} />
+          </aside>
+        )
+      }
+      <div class="min-w-0">
+        <RecipeWorksheet sections={sections} slug={slug} servings={servings} />
+      </div>
+    </div>
 
     {
       tips.length > 0 && (
@@ -245,7 +258,7 @@ const aggregateRating =
   </div>
 
   {/* Ratings and comments, for after cooking */}
-  <div class="max-w-5xl mx-auto px-4 pb-12">
+  <div class="max-w-6xl mx-auto px-4 pb-12">
     <div class="border-t border-ctp-surface1 pt-8">
       <Ratings slug={slug} />
       <Comments slug={slug} />

@@ -40,6 +40,7 @@ const DEFAULT_MEAL = '18:00';
 
 <style>
   .timeline {
+    container-type: inline-size;
     @apply mb-10;
   }
   .head {
@@ -55,7 +56,7 @@ const DEFAULT_MEAL = '18:00';
     @apply h-11 px-3 rounded-lg bg-ctp-mantle border border-ctp-overlay1 text-ctp-text;
   }
   li {
-    @apply relative grid gap-x-6 pb-5 pl-7 text-ctp-text leading-snug;
+    @apply relative grid gap-x-6 pb-4 pl-7 text-ctp-text leading-snug;
   }
   li::before {
     @apply absolute left-0 w-3 h-3 rounded-full bg-ctp-mauve;
@@ -70,14 +71,17 @@ const DEFAULT_MEAL = '18:00';
     top: 1.3rem;
   }
   .when {
-    @apply flex flex-col text-ctp-subtext1 tabular-nums;
+    @apply flex flex-wrap gap-x-2 text-ctp-subtext1 tabular-nums;
   }
   .when strong {
     @apply text-ctp-text;
   }
-  @media (min-width: 640px) {
+  @container (min-width: 36rem) {
     li {
       grid-template-columns: 11rem minmax(0, 1fr);
+    }
+    .when {
+      @apply flex-col;
     }
   }
   @media print {

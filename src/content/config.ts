@@ -98,6 +98,18 @@ const recipeCollection = defineCollection({
       })
       .optional(),
 
+    // Plan counting back from the meal (optional), for recipes with waiting.
+    // `before` is when to start the task, in minutes before eating.
+    timeline: z
+      .array(
+        z.object({
+          before: z.number().int().positive(),
+          task: z.string(),
+        })
+      )
+      .min(1)
+      .optional(),
+
     // Tips shown at bottom (optional)
     notes: z.string().optional(),
   }),

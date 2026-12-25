@@ -1,0 +1,105 @@
+---
+import { clockTime, formatLead } from '../utils/timeline';
+
+interface Props {
+  /** Entries in order, earliest first. */
+  timeline: { before: number; task: string }[];
+}
+
+const { timeline } = Astro.props;
+const DEFAULT_MEAL = '18:00';
+---
+
+<section class="timeline" aria-labelledby="timeline-heading">
+  <div class="head">
+    <h2 id="timeline-heading">Timeline</h2>
+    <label class="meal">
+      Eating at <input type="time" value={DEFAULT_MEAL} data-meal-time />
+    </label>
+  </div>
+  <ol>
+    {
+      timeline.map(({ before, task }) => (
+        <li>
+          <span class="when">
+            <strong data-clock={before}>
+              {clockTime(DEFAULT_MEAL, before)}
+            </strong>
+            <span>{formatLead(before)} before</span>
+          </span>
+          <span>{task}</span>
+        </li>
+      ))
+    }
+    <li>
+      <span class="when"><strong data-clock="0">{DEFAULT_MEAL}</strong></span>
+      <strong>Eat</strong>
+    </li>
+  </ol>
+</section>
+
+<style>
+  .timeline {
+    @apply mb-10;
+  }
+  .head {
+    @apply flex flex-wrap items-center justify-between gap-3 mb-4;
+  }
+  h2 {
+    @apply text-2xl font-bold text-ctp-text;
+  }
+  .meal {
+    @apply flex items-center gap-3 text-ctp-subtext1;
+  }
+  input {
+    @apply h-11 px-3 rounded-lg bg-ctp-mantle border border-ctp-overlay1 text-ctp-text;
+  }
+  li {
+    @apply relative grid gap-x-6 pb-5 pl-7 text-ctp-text leading-snug;
+  }
+  li::before {
+    @apply absolute left-0 w-3 h-3 rounded-full bg-ctp-mauve;
+    content: '';
+    top: 0.3rem;
+  }
+  li:not(:last-child)::after {
+    @apply absolute bottom-0 bg-ctp-surface1;
+    content: '';
+    width: 2px;
+    left: 5px;
+    top: 1.3rem;
+  }
+  .when {
+    @apply flex flex-col text-ctp-subtext1 tabular-nums;
+  }
+  .when strong {
+    @apply text-ctp-text;
+  }
+  @media (min-width: 640px) {
+    li {
+      grid-template-columns: 11rem minmax(0, 1fr);
+    }
+  }
+  @media print {
+    .meal {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import { clockTime } from '../utils/timeline';
+
+  const input = document.querySelector<HTMLInputElement>('[data-meal-time]');
+
+  function showClockTimes() {
+    if (!input?.value) return;
+    document.querySelectorAll<HTMLElement>('[data-clock]').forEach((el) => {
+      el.textContent = clockTime(input.value, Number(el.dataset.clock));
+    });
+  }
+
+  input?.addEventListener('input', showClockTimes);
+  // Browsers may restore an earlier value when the page reloads.
+  showClockTimes();
+</script>

@@ -1,0 +1,62 @@
+---
+import { renderInlineMarkdown } from '../utils/inlineMarkdown';
+
+interface Props {
+  raw: string;
+  sectionIndex: number;
+  itemIndex: number;
+  slug: string;
+  /** Keeps ids unique when an ingredient is listed more than once. */
+  idPrefix: string;
+}
+
+const { raw, sectionIndex, itemIndex, slug, idPrefix } = Astro.props;
+const id = `${idPrefix}-${sectionIndex}-${itemIndex}`;
+const [, amount, rest] = raw.match(/^(`[^`]+`)?\s*(.*)$/s) ?? ['', '', raw];
+const html = (text: string) =>
+  renderInlineMarkdown(text, { scaleAmounts: true });
+---
+
+<li class="ingredient-item">
+  <input
+    type="checkbox"
+    id={id}
+    class="ingredient-checkbox"
+    data-slug={slug}
+    data-section={sectionIndex}
+    data-index={itemIndex}
+  />
+  <label for={id} class="ingredient-label">
+    <span class="amount" set:html={amount ? html(amount) : ''} />
+    <span set:html={html(rest)} />
+  </label>
+</li>
+
+<style>
+  .ingredient-item {
+    @apply flex gap-3 text-ctp-text leading-snug;
+  }
+  .ingredient-checkbox {
+    @apply w-5 h-5 mt-2 flex-shrink-0 cursor-pointer;
+    accent-color: rgb(var(--color-mauve));
+  }
+  .ingredient-label {
+    @apply grid flex-1 gap-3 py-2 cursor-pointer;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+  /* Drop the amount column from lists that have no amounts at all. */
+  :global(ul:not(:has(.amount:not(:empty)))) .ingredient-label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :global(ul:not(:has(.amount:not(:empty)))) .amount {
+    display: none;
+  }
+  .ingredient-label :global(.scalable-amount) {
+    @apply text-ctp-text font-bold tabular-nums;
+  }
+  .ingredient-checkbox:checked + .ingredient-label,
+  .ingredient-checkbox:checked + .ingredient-label :global(*) {
+    @apply line-through text-ctp-subtext0;
+  }
+</style>

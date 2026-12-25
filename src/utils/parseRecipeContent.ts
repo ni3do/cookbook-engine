@@ -1,59 +1,79 @@
+import { markLeadingAmount } from './scaleAmount';
+
 export interface RecipeSection {
-  type: 'ingredients' | 'steps';
+  type: 'ingredients' | 'steps' | 'notes';
   heading: string;
   items: string[];
 }
 
+const INGREDIENT_HEADINGS = new Set(['ingredients', 'ingredient']);
+const STEP_HEADINGS = new Set([
+  'steps',
+  'instructions',
+  'directions',
+  'method',
+]);
+const NOTE_HEADINGS = new Set(['notes', 'note', 'tips', 'tip']);
+
+/** True for "Ingredients", "Steps" and friends, which name no part of the dish. */
+export function isGenericHeading(heading: string): boolean {
+  const key = heading.toLowerCase().trim();
+  return INGREDIENT_HEADINGS.has(key) || STEP_HEADINGS.has(key);
+}
+
+function listItems(body: string, marker: RegExp): string[] {
+  return body
+    .split('\n')
+    .filter((line) => marker.test(line))
+    .map((line) => line.replace(marker, '').trim());
+}
+
 /**
- * Split a recipe markdown body into ingredient groups and numbered steps.
- * Ingredient groups come from `##` sections that contain bullets, and from
- * `###` subheadings inside those sections (e.g. Bulgogi / Drizzle / To Serve).
+ * Split a recipe markdown body into ingredient groups, step groups and notes.
+ *
+ * A section's list decides its type: numbered lists are steps, bullets are
+ * ingredients. That keeps steps split over several headings ("Make Tzatziki",
+ * "Cook Chicken"). A heading with no list of its own ("## Poolish") names the
+ * generic "Ingredients" and "Steps" sections that follow it.
  */
 export function parseRecipeContent(content: string): RecipeSection[] {
   const sections: RecipeSection[] = [];
-  const parts = content.split(/^## /m).filter(Boolean);
+  let part: string | undefined;
 
-  for (const part of parts) {
-    const lines = part.trim().split('\n');
-    const heading = lines[0].trim();
-    const body = lines.slice(1).join('\n').trim();
-    const headingLower = heading.toLowerCase();
+  for (const chunk of content.split(/^## /m).slice(1)) {
+    const [first, ...rest] = chunk.split('\n');
+    const heading = first.trim();
+    const key = heading.toLowerCase();
+    const body = rest.join('\n');
+    const generic = isGenericHeading(heading);
 
-    if (
-      headingLower === 'steps' ||
-      headingLower === 'instructions' ||
-      headingLower === 'directions' ||
-      headingLower === 'method'
-    ) {
-      const stepMatches = body.match(/^\d+\.\s+.+$/gm);
-      if (stepMatches) {
+    if (!body.trim()) {
+      if (!generic) part = heading;
+      continue;
+    }
+    if (!generic) part = undefined;
+    const name = generic && part ? part : heading;
+
+    const numbered = listItems(body, /^\d+\.\s+/);
+    if (NOTE_HEADINGS.has(key)) {
+      const items = listItems(body, /^\s*[-*]\s+/);
+      sections.push({
+        type: 'notes',
+        heading,
+        items: items.length > 0 ? items : [body.trim()],
+      });
+    } else if (numbered.length > 0) {
+      sections.push({ type: 'steps', heading: name, items: numbered });
+    } else if (!STEP_HEADINGS.has(key)) {
+      for (const group of body.split(/^(?=### )/m)) {
+        const items = listItems(group, /^\s*[-*]\s+/);
+        if (items.length === 0) continue;
+        const sub = group.match(/^### (.+)/);
         sections.push({
-          type: 'steps',
-          heading,
-          items: stepMatches.map((step) =>
-            step.replace(/^\d+\.\s+/, '').trim()
-          ),
+          type: 'ingredients',
+          heading: sub ? sub[1].trim() : name,
+          items: items.map(markLeadingAmount),
         });
-      }
-    } else if (body.includes('- ')) {
-      const chunks = body.split(/^### /m);
-      for (const chunk of chunks) {
-        const trimmed = chunk.trim();
-        if (!trimmed) continue;
-        const chunkLines = trimmed.split('\n');
-        const first = chunkLines[0].trim();
-        const isSubheading = !first.startsWith('- ');
-        const subHeading = isSubheading ? first : heading;
-        const ingredients = (isSubheading ? chunkLines.slice(1) : chunkLines)
-          .filter((line) => line.trim().startsWith('- '))
-          .map((line) => line.replace(/^-\s+/, '').trim());
-        if (ingredients.length > 0) {
-          sections.push({
-            type: 'ingredients',
-            heading: subHeading,
-            items: ingredients,
-          });
-        }
       }
     }
   }

@@ -114,11 +114,11 @@ function extractIngredients(body: string): string {
       </div>
 
       {/* Filters: author + multi-tag (AND) */}
-      <div id="recipe-filters" class="space-y-4">
+      <div id="recipe-filters" class="space-y-3">
         {
           authors.length > 1 && (
             <div
-              class="flex flex-wrap justify-center items-center gap-2"
+              class="filter-row -mx-4 px-4 py-1 flex items-center gap-2 overflow-x-auto sm:mx-0 sm:px-0 sm:flex-wrap sm:justify-center sm:overflow-visible"
               role="group"
               aria-label="Filter by author"
             >
@@ -138,7 +138,7 @@ function extractIngredients(body: string): string {
         }
 
         <div
-          class="flex flex-wrap justify-center gap-2"
+          class="filter-row -mx-4 px-4 py-1 flex items-center gap-2 overflow-x-auto sm:mx-0 sm:px-0 sm:flex-wrap sm:justify-center sm:overflow-visible"
           id="tag-filters"
           role="group"
           aria-label="Filter by tags (select multiple)"
@@ -256,6 +256,19 @@ function extractIngredients(body: string): string {
 </BaseLayout>
 
 <style>
+  /* On phones each filter row is one line that swipes sideways. */
+  .filter-row {
+    scrollbar-width: none;
+  }
+
+  .filter-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-row > * {
+    @apply flex-none;
+  }
+
   .tag-pill.active,
   .author-pill.active {
     @apply bg-ctp-mauve text-ctp-base border-ctp-mauve;

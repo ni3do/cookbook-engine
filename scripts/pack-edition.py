@@ -13,7 +13,8 @@ engine_sha, content_sha = sys.argv[2:]
 if not all(re.fullmatch(r"[a-f0-9]{40}", s) for s in (engine_sha, content_sha)):
     raise SystemExit("Expected two commit SHAs")
 settings = json.loads((content / "edition.json").read_text())
-if set(settings) != {"name", "site", "imports", "runner"}:
+settings.setdefault("statsId", None)
+if set(settings) != {"name", "site", "imports", "runner", "statsId"}:
     raise SystemExit("Unexpected edition settings")
 if not isinstance(settings["name"], str) or not re.fullmatch(r"[\w .'’-]{1,60}", settings["name"]):
     raise SystemExit("Invalid display name")
@@ -24,6 +25,8 @@ if type(settings["imports"]) is not bool or settings["runner"] not in (None, "ht
     raise SystemExit("Invalid importer settings")
 if settings["imports"] != bool(settings["runner"]):
     raise SystemExit("Importer requires the edition runner URL")
+if settings["statsId"] is not None and not (isinstance(settings["statsId"], str) and re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", settings["statsId"])):
+    raise SystemExit("Expected statsId to be a website ID from Umami or null")
 for relative, allowed in (("src/content/recipes", {".md"}), ("public/images/recipes", {".webp", ".jpg", ".jpeg", ".png", ".svg"})):
     source, target = content / relative, engine / relative
     if source.resolve() != source or not source.is_dir():

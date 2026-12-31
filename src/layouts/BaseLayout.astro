@@ -28,6 +28,8 @@ const {
   type = 'website',
 } = Astro.props;
 
+const statsId: string | null = edition.statsId ?? null;
+
 const canonicalURL = Astro.site
   ? new URL(Astro.url.pathname, Astro.site)
   : Astro.url;
@@ -98,6 +100,26 @@ const absoluteImageUrl = image.startsWith('http')
         }
       })();
     </script>
+
+    {/* Visit counts with our own Umami: no cookies. Off unless edition.json has a statsId. */}
+    {/* Opening /#ignore-me once leaves that browser out. */}
+    <script is:inline>
+      if (location.hash === '#ignore-me') {
+        localStorage.setItem('umami.disabled', '1');
+      }
+    </script>
+    {
+      statsId && (
+        <script
+          is:inline
+          defer
+          src="https://stats.kyburz.dev/script.js"
+          data-website-id={statsId}
+          data-domains={new URL(edition.site).hostname}
+          data-performance="true"
+        />
+      )
+    }
   </head>
   <body class="min-h-screen font-sans antialiased flex flex-col">
     {/* Skip to content link for keyboard users */}

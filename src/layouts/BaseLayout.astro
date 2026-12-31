@@ -107,6 +107,25 @@ const absoluteImageUrl = image.startsWith('http')
       if (location.hash === '#ignore-me') {
         localStorage.setItem('umami.disabled', '1');
       }
+      // The recipe search writes typed text to ?q=. Leave it out, and do not count each letter as a page view.
+      let lastPage = '';
+      window.withoutSearchText = function (type, payload) {
+        const strip = function (address) {
+          if (!address) return address;
+          const url = new URL(address, location.origin);
+          url.searchParams.delete('q');
+          return url.href;
+        };
+        const cleaned = Object.assign({}, payload, {
+          url: strip(payload.url),
+          referrer: strip(payload.referrer),
+        });
+        if (type === 'event' && !payload.name) {
+          if (cleaned.url === lastPage) return false;
+          lastPage = cleaned.url;
+        }
+        return cleaned;
+      };
     </script>
     {
       statsId && (
@@ -117,7 +136,14 @@ const absoluteImageUrl = image.startsWith('http')
           data-website-id={statsId}
           data-domains={new URL(edition.site).hostname}
           data-performance="true"
+          data-errors="true"
+          data-before-send="withoutSearchText"
         />
+      )
+    }
+    {
+      statsId && (
+        <script is:inline defer src="https://stats.kyburz.dev/extras.js" />
       )
     }
   </head>

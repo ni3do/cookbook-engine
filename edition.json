@@ -1,1 +1,7 @@
-{"name":"Cookbook","site":"https://example.invalid","imports":false,"runner":null}
+{
+  "name": "Cookbook",
+  "site": "https://example.invalid",
+  "imports": false,
+  "runner": null,
+  "statsId": null
+}
